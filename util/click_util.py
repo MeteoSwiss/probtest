@@ -160,7 +160,6 @@ cli_help = {
     "parallel": r"can the jobs run in parallel?",
     "dry": r"only generate runscripts, do not run the model",
     "savedir": r"the directory where the plots are stored",
-    "cdo_table_file": r"file to store the cdo table into",
     "variables": r"select variables to print CDO diff from ensemble",
     "times": r"select times to print CDO diff from ensemble",
     "histogram": r"print out full histogram of relative differences",

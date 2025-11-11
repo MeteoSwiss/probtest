@@ -9,7 +9,6 @@ visualization.
 import click
 import matplotlib
 
-from engine.cdo_table import cdo_table
 from engine.check import check
 from engine.init import init
 from engine.performance import performance
@@ -21,7 +20,6 @@ from engine.stats import stats
 from engine.tolerance import tolerance
 from util.click_util import load_defaults
 from util.log_handler import initialize_logger
-from visualize.cdo_table_reader import cdo_table_reader
 from visualize.check_plot import check_plot
 from visualize.performance_meta_data import performance_meta_data
 from visualize.performance_plot import performance_plot
@@ -57,8 +55,6 @@ cli.add_command(check_plot)
 cli.add_command(performance_plot)
 cli.add_command(performance_meta_data)
 cli.add_command(performance_check)
-cli.add_command(cdo_table)
-cli.add_command(cdo_table_reader)
 
 
 if __name__ == "__main__":
