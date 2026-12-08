@@ -10,7 +10,7 @@ import pytest
 from matplotlib import pyplot as plt
 from netCDF4 import Dataset  # pylint: disable=no-name-in-module
 
-from engine.perturb import perturb_array
+from probtest.engine.perturb import perturb_array
 
 atype = np.float32
 AMPLITUDE = atype(1e-14)

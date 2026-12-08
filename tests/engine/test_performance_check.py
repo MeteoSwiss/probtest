@@ -5,7 +5,7 @@ CLI commands.
 
 from click.testing import CliRunner
 
-from engine.performance_check import performance_check
+from probtest.engine.performance_check import performance_check
 
 JSON_REFERENCE = "tests/data/reference"
 JSON_ADD = "tests/data/add"

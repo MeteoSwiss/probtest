@@ -10,8 +10,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from util.icon.extract_timings import read_logfile
-from util.tree import TimingTree
+from probtest.util.icon.extract_timings import read_logfile
+from probtest.util.tree import TimingTree
 
 TIMING_FILE_1 = "tests/data/timing_example_1.txt"
 TIMING_FILE_2 = "tests/data/timing_example_2.txt"

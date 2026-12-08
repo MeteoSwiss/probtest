@@ -1,5 +1,5 @@
 """
-This module contains unit tests for the `util/fof_utils.py` module.
+This module contains unit tests for the `probtest.util.fof_utils` module.
 """
 
 from unittest.mock import mock_open, patch
@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 import xarray as xr
 
-from util.fof_utils import (  # write_lines,
+from probtest.util.fof_utils import (  # write_lines,
     clean_value,
     compare_arrays,
     compare_var_and_attr_ds,
@@ -17,7 +17,7 @@ from util.fof_utils import (  # write_lines,
     replace_nan_with_sentinel_float64,
     split_feedback_dataset,
 )
-from util.log_handler import initialize_detailed_logger
+from probtest.util.log_handler import initialize_detailed_logger
 
 
 @pytest.fixture(name="ds1", scope="function")

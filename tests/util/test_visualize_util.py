@@ -6,7 +6,7 @@ import numpy as np
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
-from util.visualize_util import create_figure
+from probtest.util.visualize_util import create_figure
 
 
 def test_create_figure_single_row():

@@ -5,7 +5,7 @@ This module contains unit tests for the `model_output_parser.py` module.
 import numpy as np
 import xarray as xr
 
-from util.model_output_parser import parse_netcdf
+from probtest.util.model_output_parser import parse_netcdf
 
 
 def test_parse_netcdf_only_floats_converted(tmp_path):
