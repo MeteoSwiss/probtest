@@ -83,7 +83,7 @@ Compares two fof files variable by variable and line by line and indicates wheth
 
 ## Quick start guide
 
-Even though probtest is used exclusively with ICON at the moment, it does not contain any information about the model or its directory structure. This makes it very flexible and applicable to any circumstance (e.g. usable by Buildbot, Jenkins and human users alike). However, it also requires a lot of information about the model and the data to be processed upon invocation. Since a typical probtest usage involves multiple commands (e.g. run-ensemble -> stats -> tolerance -> check) this leads to a lot of redundancy in the invocation. Therefore, probtest can read commonly used input variables (e.g. the model output directory, the experiment name, the name of the submit script, ...) from a configuration file in json format. To further ease the process, these configuration files can be created from templates using the `init` command. A template for ICON is shipped with the package in `src/probtest/templates`.
+Even though probtest is used exclusively with ICON at the moment, it does not contain any information about the model or its directory structure. This makes it very flexible and applicable to any circumstance (e.g. usable by Buildbot, Jenkins and human users alike). However, it also requires a lot of information about the model and the data to be processed upon invocation. Since a typical probtest usage involves multiple commands (e.g. run-ensemble -> stats -> tolerance -> check) this leads to a lot of redundancy in the invocation. Therefore, probtest can read commonly used input variables (e.g. the model output directory, the experiment name, the name of the submit script, ...) from a configuration file in json format. To further ease the process, these configuration files can be created from templates using the `init` command. A template for ICON is shipped in the package's `templates` directory.
 
 ### Setup probtest
 
@@ -100,7 +100,7 @@ python3 -m venv venv
 source venv/bin/activate
 pip install --upgrade pip
 
-# Install a released version, e.g. <tag> = v3.7
+# Install a released version (v3.8 or later; older tags are not pip installable)
 pip install "git+https://github.com/MeteoSwiss/probtest.git@<tag>"
 probtest --help  # or: python -m probtest --help
 ```
@@ -108,6 +108,20 @@ probtest --help  # or: python -m probtest --help
 For the exact tested dependency versions, first run
 `pip install -r https://raw.githubusercontent.com/MeteoSwiss/probtest/<tag>/requirements.txt`
 and add `--no-deps` to the install above.
+
+#### Migrating from `python probtest.py`
+
+Older versions were run as a script from a checkout, e.g. from ICON's
+`externals/probtest` submodule. That script no longer exists. Install the
+checkout once and use the `probtest` command instead:
+
+```console
+pip install -e externals/probtest   # or: pip install --no-deps -e externals/probtest
+probtest init ...                   # was: python externals/probtest/probtest.py init ...
+```
+
+The templates moved from `templates/` to `src/probtest/templates/`; when
+`--template-name` is omitted, `init` uses `ICON.jinja` from there automatically.
 
 #### Setup from a checkout with pip
 
@@ -165,7 +179,7 @@ This command sets up the configuration file. For more help on the command line a
 poetry run probtest init --help
 ```
 
-The `--template-name` argument can be used to specify the template from which the configuration file is created. One of the templates provided by probtest is `ICON.jinja` (in `src/probtest/templates`) which is used as the default in case no other template name is provided. The init command replaces all placeholder values in the template with the values given as command line arguments. All other probtest commands can then read from the configuration file. The name of the configuration file to use is read from the `PROBTEST_CONFIG` environment variable. If this is not set explicitly, probtest will look for a file called `probtest.json` in the current directory.
+The `--template-name` argument can be used to specify the template from which the configuration file is created. One of the templates provided by probtest is `ICON.jinja` (in the package's `templates` directory) which is used as the default in case no other template name is provided. The init command replaces all placeholder values in the template with the values given as command line arguments. All other probtest commands can then read from the configuration file. The name of the configuration file to use is read from the `PROBTEST_CONFIG` environment variable. If this is not set explicitly, probtest will look for a file called `probtest.json` in the current directory.
 
 Setting up the configuration file with `init` may not be fitted perfectly to where you want your probtest files to be. In that case, you can manually edit the file after creation. Alternatively, you can add arguments for your probtest commands on the command line which take precedence over the configuration file defaults. For more help on the options on a specific command, see
 
