@@ -45,7 +45,7 @@ def cli(ctx: click.Context, log_level: str, log_file: str) -> None:
     """Probtest: Python suite for testing weather and climate models."""
     initialize_logger(log_level=log_level.upper(), log_file=log_file)
     subcommand = ctx.invoked_subcommand
-    # the section is the first part of the subcommand (e.g. cdo-table -> cdo)
+    # the section is the first part of the subcommand (e.g. fof-compare -> fof)
     sections = subcommand.split("-")
     if "init" not in sections:
         defaults = load_defaults(sections)

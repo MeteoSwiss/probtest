@@ -27,6 +27,7 @@ from util.utils import FileInfo, FileType
 
 pd.set_option("display.max_colwidth", None)
 pd.set_option("display.max_columns", None)
+pd.set_option("display.expand_frame_repr", False)
 pd.set_option("display.float_format", lambda x: f"{x:,.2e}")
 
 

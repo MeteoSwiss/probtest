@@ -112,7 +112,6 @@ cli_help = {
     + r" representing the ensemble.",
     "stats_file_name": r"The name of the stats file to be created.",
     "member_count": r"Count of ensemble members " + r'(e.g. "10").',
-    "member_id": r"ID of ensemble member " + r'(e.g. "3").',
     "member_ids": r"List of member ids" + r'(e.g. "1,3,14")',
     "fof_types": r"Type of fof files you want to analyse" + r"(e.g. AIREP,PILOT).",
     "member_type": r"Precision of experiment (e.g. 'double' or 'mixed'). "
@@ -170,9 +169,6 @@ cli_help = {
     "parallel": r"Run jobs in parallel.",
     "dry": r"Only generate runscripts, do not run the model.",
     "savedir": r"The directory where the plots are stored.",
-    "variables": r"Select variables to print CDO diff from ensemble.",
-    "times": r"Select times to print CDO diff from ensemble.",
-    "histogram": r"Print out full histogram of relative differences.",
     "codebase_install": r"The directory where the code base is installed.",
     "reference": r"The directory where reference files are read from and written to.",
     "config": r"The name of the config file that is being generated.",
