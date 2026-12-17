@@ -163,25 +163,6 @@ cli_help = {
     + r"contain '\{member_id\}'.",
     "lhs": r"Replace assignments in the runscript. For multiples, use comma separated "
     + r"list. Note that the new right hand side can depend on \{member_id\} define "
-<<<<<<< HEAD
-    + r"left hand side",
-    "rhs_new": r"define new right hand side",
-    "rhs_old": r"define old right hand side (optional, put None if not needed)",
-    "submit_command": r"How a model simulation is submitted",
-    "parallel": r"can the jobs run in parallel?",
-    "dry": r"only generate runscripts, do not run the model",
-    "savedir": r"the directory where the plots are stored",
-    "variables": r"select variables to print CDO diff from ensemble",
-    "times": r"select times to print CDO diff from ensemble",
-    "histogram": r"print out full histogram of relative differences",
-    "codebase_install": r"the directory where the code base is installed",
-    "reference": r"the directory where reference files are read from and written to",
-    "config": r"the name of the config file that is being generated",
-    "template_name": r"path to the template for the config file",
-    "i_table": r"which table to plot, must be an int between 0 and n_tables-1",
-    "timing_current": r"the database containing the timings for the current run",
-    "timing_reference": r"the database containing the reference timings",
-=======
     + r"left hand side.",
     "rhs_new": r"Define new right hand side.",
     "rhs_old": r"Define old right hand side (optional, put None if not needed).",
@@ -189,7 +170,6 @@ cli_help = {
     "parallel": r"Run jobs in parallel.",
     "dry": r"Only generate runscripts, do not run the model.",
     "savedir": r"The directory where the plots are stored.",
-    "cdo_table_file": r"File to store the cdo table into.",
     "variables": r"Select variables to print CDO diff from ensemble.",
     "times": r"Select times to print CDO diff from ensemble.",
     "histogram": r"Print out full histogram of relative differences.",
@@ -200,7 +180,6 @@ cli_help = {
     "i_table": r"Which table to plot, must be an int between 0 and n_tables-1.",
     "timing_current": r"The database containing the timings for the current run.",
     "timing_reference": r"The database containing the reference timings.",
->>>>>>> origin/main
     "measurement_uncertainty": r"How much time in [s] the current time can deviate "
     + "from the reference.",
     "tolerance_factor": r"The factor by which the current time can deviate from the "
