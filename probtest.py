@@ -45,10 +45,11 @@ def cli(ctx: click.Context, log_level: str, log_file: str) -> None:
     """Probtest: Python suite for testing weather and climate models."""
     initialize_logger(log_level=log_level.upper(), log_file=log_file)
     subcommand = ctx.invoked_subcommand
-    # the section is the first part of the subcommand (e.g. fof-compare -> fof)
-    sections = subcommand.split("-")
-    if "init" not in sections:
-        defaults = load_defaults(sections)
+    # Load defaults from the config file. Sections are matched by prefix, so
+    # run-ensemble reads "run" and then "run-ensemble", the latter taking precedence.
+    # init creates the config file, so it must not read defaults from it.
+    if subcommand != "init":
+        defaults = load_defaults(subcommand.split("-"))
         ctx.default_map = {subcommand: defaults}
 
 

@@ -6,6 +6,7 @@ CLI commands.
 from click.testing import CliRunner
 
 from engine.performance_check import performance_check
+from probtest import cli
 
 JSON_REFERENCE = "tests/data/reference"
 JSON_ADD = "tests/data/add"
@@ -31,3 +32,29 @@ def test_performance_check_pass(caplog):
 
     assert result.exit_code == 0
     assert "PASSED" in caplog.text
+
+
+def test_performance_check_defaults_from_config(tmp_path, monkeypatch):
+    """Timing databases passed to init are used as defaults by performance-check"""
+    runner = CliRunner()
+    config = str(tmp_path / "probtest.json")
+    log_args = ["--log-file", str(tmp_path / "probtest.log")]
+
+    result = runner.invoke(
+        cli,
+        log_args
+        + [
+            "init",
+            "--config",
+            config,
+            "--timing-current",
+            JSON_ADD,
+            "--timing-reference",
+            JSON_REF,
+        ],
+    )
+    assert result.exit_code == 0, result.output
+
+    monkeypatch.setenv("PROBTEST_CONFIG", config)
+    result = runner.invoke(cli, log_args + ["performance-check"])
+    assert result.exit_code == 0, repr(result.exception)
