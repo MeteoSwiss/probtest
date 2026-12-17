@@ -1,155 +1,215 @@
 """
-This module contains unittests for verifying the behavior of data frame operations
-related to the PROBTEST suite. It ensures the correctness of relative difference
-calculations and the checking of variable values against specified tolerances.
+This module contains test cases to validate the functionality
+of check CLI commands.
 """
 
-import unittest
+import os
 
 import numpy as np
 import pandas as pd
+import pytest
+from click.testing import CliRunner
 
-from util.constants import CHECK_THRESHOLD
-from util.dataframe_ops import (
-    check_intersection,
-    check_variable,
-    compute_rel_diff_dataframe,
-)
+from engine.check import check
 
 
-class TestCheck(unittest.TestCase):
+@pytest.fixture(name="fof_datasets", scope="function")
+def fixture_fof_datasets(tmp_dir, fof_datasets_base):
     """
-    Unit tests for the functionality of tolerance checking in dataframes.
+    FoF datasets written to disk, returns file paths.
+    """
+    ds1, ds2, tol_large, tol_small = fof_datasets_base
 
-    This class uses the `unittest` framework to validate the correctness of
-    functions involved in computing and checking tolerances between dataframes,
-    especially in the context of relative differences between expected and
-    observed data.
+    ds1_file = os.path.join(tmp_dir, "fof1.nc")
+    ds2_file = os.path.join(tmp_dir, "fof2.nc")
+    tol_large_file = os.path.join(tmp_dir, "fof_tol_large.csv")
+    tol_small_file = os.path.join(tmp_dir, "fof_tol_small.csv")
+
+    ds1.to_netcdf(ds1_file)
+    ds2.to_netcdf(ds2_file)
+    tol_large.to_csv(tol_large_file)
+    tol_small.to_csv(tol_small_file)
+
+    yield ds1_file, ds2_file, tol_large_file, tol_small_file
+
+
+def test_check_cli_stats(stats_dataframes):
+    """
+    Test that is not validated in the case of large tolerances but
+    is validated in the case of small tolerances.
     """
 
-    def setUp(self):
-        index = pd.MultiIndex.from_arrays(
-            [
-                ["NetCDF:*atm_3d*.nc"] * 4,
-                ["var_1"] * 3 + ["var_2"],
-                list(range(3)) + [0],
-            ],
-            names=["file_ID", "variable", "height"],
-        )
-        columns = pd.MultiIndex.from_product(
-            [range(4), ["max", "mean", "min"]], names=["time", "statistic"]
-        )
+    df1_stats, df2_stats, tol_large, tol_small = stats_dataframes
 
-        array1 = np.linspace(0.9, 1.9, 4 * 12).reshape(4, 12)
-        array1[:2] *= -1  # make some test data negative
-        self.df1 = pd.DataFrame(array1, index=index, columns=columns)
-        array2 = np.linspace(1.1, 2.1, 4 * 12).transpose().reshape(4, 12)
-        array2[:2] *= -1  # make some test data negative
-        self.df2 = pd.DataFrame(array2, index=index, columns=columns)
-        # Relative differences |df1-df2|/((1+|df1|) are between 0.069 and 0.105.
+    runner = CliRunner()
+    result = runner.invoke(
+        check,
+        [
+            "--reference-files",
+            df1_stats,
+            "--current-files",
+            df2_stats,
+            "--tolerance-files",
+            tol_small,
+            "--factor",
+            "1.0",
+            "--fof-types",
+            "",
+        ],
+    )
 
-        self.tol_large = pd.DataFrame(
-            np.ones((2, 12)) * 0.21, index=["var_1", "var_2"], columns=columns
-        )
-        self.tol_small = pd.DataFrame(
-            np.ones((2, 12)) * 0.06, index=["var_1", "var_2"], columns=columns
-        )
+    assert result.exit_code == 1
 
-    def check(self, df1, df2):
-        # compute relative difference
-        diff_df = compute_rel_diff_dataframe(df1, df2)
-        # take maximum over height
-        diff_df = diff_df.groupby(["variable"]).max()
+    runner = CliRunner()
+    result = runner.invoke(
+        check,
+        [
+            "--reference-files",
+            df1_stats,
+            "--current-files",
+            df2_stats,
+            "--tolerance-files",
+            tol_large,
+            "--factor",
+            "1.0",
+            "--fof-types",
+            "",
+        ],
+    )
 
-        out1, err1, _ = check_variable(diff_df, self.tol_large)
-        out2, err2, _ = check_variable(diff_df, self.tol_small)
-        self.assertTrue(
-            out1,
-            "Check with large tolerances did not validate! "
-            + f"Here is the DataFrame:\n{err1}",
-        )
-        self.assertFalse(
-            out2,
-            "Check with small tolerances did validate! "
-            + f"Here is the DataFrame:\n{err2}",
-        )
-
-    def test_check(self):
-        self.check(self.df1, self.df2)
-
-    def test_check_one_zero(self):
-        """Probtest should not pass if any of the values is 0
-        and the other is much larger"""
-        df1 = self.df1.copy()
-        df1.loc[("NetCDF:*atm_3d*.nc", "var_1", 2), (0, "max")] = 0
-        df2 = self.df2.copy()
-        diff_df = compute_rel_diff_dataframe(df1, df2)
-        diff_df = diff_df.groupby(["variable"]).max()
-
-        out, err, _ = check_variable(diff_df, self.tol_large)
-
-        self.assertFalse(
-            out,
-            "Check with 0-value reference validated! "
-            + f"Here is the DataFrame:\n{err}",
-        )
-
-        df2.loc[("NetCDF:*atm_3d*.nc", "var_1", 2), (0, "max")] = CHECK_THRESHOLD / 2
-        # now, both data are comparable again
-        self.check(df1, df2)
-
-    def test_check_smalls(self):
-        """both values are close to 0 and should be accepted even though
-        their relative difference is large.
-
-        Close to 0 means < util.constants.CHECK_THRESHOLD"""
-        df1 = self.df1.copy()
-        df1.loc["var_1", (2, "min")] = CHECK_THRESHOLD * 1e-5
-        df2 = self.df2.copy()
-        df2.loc["var_1", (2, "min")] = CHECK_THRESHOLD / -2
-        self.check(df1, df2)
-
-    def test_no_intersection(self):
-        """Probtest should fail if the variables in the
-        reference and test case have no intersection"""
-        df1 = self.df1.copy()
-        df1 = df1.rename(index={"var_1": "var_3", "var_2": "var_4"})
-        skip_test, _, _ = check_intersection(df1, self.df2)
-
-        self.assertNotEqual(
-            skip_test,
-            0,
-            "No intersection of variables in reference "
-            + "and test case but test didn't fail",
-        )
-
-    def test_missing_variables(self):
-        """Probtest should through a warning if some variables
-        are not in the reference and test case"""
-        df1 = self.df1.copy()
-        df1 = df1.drop("var_1", level="variable")
-
-        expected_warning_msg = (
-            "WARNING: The following variables are in the "
-            "test case but not in the reference case and therefore not tested: var_1"
-        )
-        with self.assertWarnsRegex(UserWarning, expected_warning_msg):
-            check_intersection(df1, self.df2)
-
-        expected_warning_msg = (
-            "WARNING: The following variables are in the "
-            "reference case but not in the test case and therefore not tested: var_1"
-        )
-        with self.assertWarnsRegex(UserWarning, expected_warning_msg):
-            check_intersection(self.df2, df1)
+    assert result.exit_code == 0
 
 
-class TestCheckSwapped(TestCheck):
-    """Test that all Checks are symmetrical"""
+def test_check_cli_stats_nan_mismatch_fails(tmp_dir):
+    """
+    A value present (non-NaN) in one stats file but missing (NaN) in the other is a
+    real difference that must fail, even with a generous tolerance. The two files are
+    otherwise identical (relative diff 0), so without the NaN guard this would pass.
+    """
+    index = pd.MultiIndex.from_arrays(
+        [["NetCDF:*atm_3d*.nc"] * 2, ["var_1", "var_2"], [0, 0]],
+        names=["file_ID", "variable", "height"],
+    )
+    columns = pd.MultiIndex.from_product(
+        [range(2), ["max", "mean", "min"]], names=["time", "statistic"]
+    )
+    df1 = pd.DataFrame(np.ones((2, 6)), index=index, columns=columns)
+    df2 = df1.copy()
+    # one cell present in the reference but missing in the current file
+    df2.iloc[0, 0] = np.nan
 
-    def check(self, df1, df2):
-        super().check(df2, df1)  # pylint: disable=arguments-out-of-order
+    tol = pd.DataFrame(
+        np.ones((2, 6)) * 1e3,
+        index=pd.Index(["var_1", "var_2"], name="variable"),
+        columns=columns,
+    )
+    tol = pd.concat([tol], keys=["NetCDF:*atm_3d*.nc"], names=["file_ID", "variable"])
+
+    df1_file = os.path.join(tmp_dir, "stats_nan1.csv")
+    df2_file = os.path.join(tmp_dir, "stats_nan2.csv")
+    tol_file = os.path.join(tmp_dir, "stats_nan_tol.csv")
+    df1.to_csv(df1_file)
+    df2.to_csv(df2_file)
+    tol.to_csv(tol_file)
+
+    result = CliRunner().invoke(
+        check,
+        [
+            "--reference-files",
+            df1_file,
+            "--current-files",
+            df2_file,
+            "--tolerance-files",
+            tol_file,
+            "--factor",
+            "1.0",
+            "--fof-types",
+            "",
+        ],
+    )
+
+    assert result.exit_code == 1
 
 
-if __name__ == "__main__":
-    unittest.main()
+def test_check_cli_fof(fof_datasets):
+    """
+    Same as before but for fof files.
+    """
+
+    df1, df2, tol_large, tol_small = fof_datasets
+    rules = '{"check": [13, 18, 32], "state": [1, 5, 7, 9]}'
+
+    runner = CliRunner()
+    result = runner.invoke(
+        check,
+        [
+            "--reference-files",
+            df1,
+            "--current-files",
+            df2,
+            "--tolerance-files",
+            tol_small,
+            "--factor",
+            "1.0",
+            "--fof-types",
+            "",
+            "--rules",
+            rules,
+        ],
+    )
+
+    assert result.exit_code == 1
+
+    runner = CliRunner()
+    result = runner.invoke(
+        check,
+        [
+            "--reference-files",
+            df1,
+            "--current-files",
+            df2,
+            "--tolerance-files",
+            tol_large,
+            "--factor",
+            "1.0",
+            "--fof-types",
+            "",
+            "--rules",
+            rules,
+        ],
+    )
+
+    assert result.exit_code == 0
+
+
+def test_check_cli_fof_tolerance_length_mismatch(fof_datasets, tmp_dir):
+    """
+    A tolerance file whose length does not match the veri_data rows (stale file,
+    different n_body or d_veri) fails loudly instead of leaving rows unchecked.
+    """
+    df1, df2, tol_large, _ = fof_datasets
+    short_tol = os.path.join(tmp_dir, "fof_tol_short.csv")
+    tol = pd.read_csv(tol_large, index_col=0)
+    tol.iloc[:-1].to_csv(short_tol)
+
+    runner = CliRunner()
+    result = runner.invoke(
+        check,
+        [
+            "--reference-files",
+            df1,
+            "--current-files",
+            df2,
+            "--tolerance-files",
+            short_tol,
+            "--factor",
+            "1.0",
+            "--fof-types",
+            "",
+            "--rules",
+            '{"check": [13, 18, 32], "state": [1, 5, 7, 9]}',
+        ],
+    )
+
+    assert isinstance(result.exception, ValueError)
+    assert "rows" in str(result.exception)

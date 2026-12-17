@@ -8,6 +8,9 @@ This module provides functionality for:
 
 import logging
 import sys
+from typing import Optional
+
+import pandas as pd
 
 mpl_logger = logging.getLogger("matplotlib")
 mpl_logger.setLevel(logging.WARNING)
@@ -28,3 +31,48 @@ def initialize_logger(log_level="DEBUG", log_file="probtest.log"):
     logger.setLevel(log_level)
 
     logger.info("initialized logger with level %s", log_level)
+
+
+def initialize_detailed_logger(
+    name,
+    log_level="DEBUG",
+    log_file=None,
+):
+    detailed_logger = logging.getLogger(name)
+    detailed_logger.setLevel(log_level)
+    detailed_logger.propagate = False
+
+    existing_handlers = [
+        h
+        for h in detailed_logger.handlers
+        if getattr(h, "baseFilename", None) == log_file
+    ]
+
+    if existing_handlers:
+        return detailed_logger
+
+    formatter = logging.Formatter("%(message)s")
+
+    if log_file:
+        file_handler = logging.FileHandler(log_file, mode="w")
+        file_handler.setFormatter(formatter)
+        detailed_logger.addHandler(file_handler)
+
+    detailed_logger.info("initialized named logger '%s'", name)
+    return detailed_logger
+
+
+def log_dataframe(
+    log: logging.Logger,
+    title: str,
+    df: Optional[pd.DataFrame],
+    verbose: bool = False,
+) -> None:
+    """
+    Log a DataFrame only if it contains data.
+    """
+    if df is None or df.empty:
+        return
+
+    log.info(title)
+    log.info("%s", df.to_string() if verbose else df)

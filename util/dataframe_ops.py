@@ -7,14 +7,23 @@ reference datasets with specified tolerances.
 
 import sys
 import warnings
+from typing import Optional
 
 import numpy as np
 import pandas as pd
+import xarray as xr
 
 from util.constants import CHECK_THRESHOLD, compute_statistics
 from util.file_system import file_names_from_pattern
-from util.log_handler import logger
+from util.fof_utils import (
+    clean_logger_file_if_only_details,
+    compare_var_and_attr_ds,
+    get_log_file_name,
+    split_feedback_dataset,
+)
+from util.log_handler import initialize_detailed_logger, logger
 from util.model_output_parser import model_output_parser
+from util.utils import FileInfo, FileType
 
 pd.set_option("display.max_colwidth", None)
 pd.set_option("display.max_columns", None)
@@ -46,7 +55,10 @@ def compute_division(df1: pd.DataFrame, df2: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def parse_probtest_csv(path, index_col):
+def parse_probtest_stats(path, index_col=None):
+    if index_col is None:
+        index_col = [0, 1, 2]
+
     df = pd.read_csv(path, index_col=index_col, header=[0, 1])
 
     times = df.columns.levels[0].astype(int)
@@ -60,6 +72,22 @@ def parse_probtest_csv(path, index_col):
     )
 
     return pd.DataFrame(df, columns=new_cols)
+
+
+def parse_probtest_fof(path):
+    """
+    This function opens the dataset located at the path, divides it according to
+    the criteria defined in split_feedback_dataset. It converts ds_report and ds_obs
+    into two pandas DataFrames with the index reset and assigns them to df_report
+    and df_obs respectively.
+    """
+    ds = xr.open_dataset(path)
+    ds_report, ds_obs = split_feedback_dataset(ds)
+    df_report, df_obs = (
+        pd.DataFrame(d.to_dataframe().reset_index()) for d in (ds_report, ds_obs)
+    )
+
+    return df_report, df_obs
 
 
 def read_input_file(label, file_name, specification):
@@ -142,6 +170,7 @@ def df_from_file_ids(file_id, input_dir, file_specification):
                 file_name=f"{input_dir}/{f}",
                 specification=specification,
             )
+
             file_dfs.append(var_df)
 
         # same file IDs and file type specification will have same variables but
@@ -151,8 +180,8 @@ def df_from_file_ids(file_id, input_dir, file_specification):
     if len(fid_dfs) == 0:
         logger.error("Could not find any file.")
         sys.exit(2)
-
     fid_dfs = unify_time_index(fid_dfs)
+
     # different file IDs will have different variables but with same timestamps:
     # concatenate along variable axis
     df = pd.concat(fid_dfs, axis=0)
@@ -172,10 +201,12 @@ def unify_time_index(fid_dfs):
         # Find out number of time steps in the column MultiIndex.
         # Is there an easier way to do so without assuming the order of indices?
         time_multiindex_index = df.columns.names.index("time")
+
         ntime = len(df.columns.levels[time_multiindex_index])
 
         unique_times = list(df.columns.levels[time_multiindex_index])
         unique_times.sort()
+
         df = df.reindex(columns=unique_times, level=time_multiindex_index)
 
         df.columns = df.columns.set_levels(range(ntime), level="time")
@@ -188,12 +219,12 @@ def unify_time_index(fid_dfs):
 def check_intersection(df_ref, df_cur):
     # Check if variable names in reference and test case have any intersection
     # Check if numbers of time steps agree
-    skip_test = 0
+    skip_test = False
     if not set(df_ref.index.intersection(df_cur.index)):
         logger.info(
             "WARNING: No intersection between variables in input and reference file."
         )
-        skip_test = 1
+        skip_test = True
         return skip_test, df_ref, df_cur
 
     # Check if there are variable missing in the reference or test case
@@ -214,12 +245,14 @@ def check_intersection(df_ref, df_cur):
             f" reference case and therefore not tested: {', '.join(missing_in_ref)}"
         )
         warnings.warn(warning_msg, UserWarning)
+        skip_test = True
     if missing_in_cur:
         warning_msg = (
             "WARNING: The following variables are in the reference case but not in the"
             f" test case and therefore not tested: {', '.join(missing_in_cur)}"
         )
         warnings.warn(warning_msg, UserWarning)
+        skip_test = True
 
     # Remove rows without intersection
     df_ref = df_ref[~df_ref.index.isin(non_common_vars)]
@@ -244,70 +277,235 @@ def check_intersection(df_ref, df_cur):
 
 
 def check_variable(diff_df, df_tol):
+
     out = diff_df - df_tol
 
     selector = (out > CHECK_THRESHOLD).any(axis=1)
+    return len(out.loc[selector]) == 0, diff_df.loc[selector], df_tol.loc[selector]
 
-    return len(out[selector].index) == 0, diff_df[selector], df_tol[selector]
 
-
-def parse_check(tolerance_file_name, input_file_ref, input_file_cur, factor):
+def parse_check(
+    tolerance_file_name: str,
+    input_file_ref: FileInfo,
+    input_file_cur: FileInfo,
+    factor: float,
+) -> tuple:
     """
     Parses all necessary data to perform a check from tolerance, reference and
     input files, applying scaling factor to tolerance values.
 
     Args:
-        tolerance_file_name (str): Path to the CSV file containing tolerance values.
-        input_file_ref (str): Path to the reference input CSV file.
-        input_file_cur (str): Path to the current input CSV file.
-        factor (float): Scaling factor to be applied to the tolerance values.
+        tolerance_file_name: Path to the CSV file containing tolerance values.
+        input_file_ref: Path to the reference input CSV (stats)
+                              or NETCDF (fof) file.
+        input_file_cur: Path to the current input CSV (stats)
+                              or NETCDF (fof) file.
+        factor: Scaling factor to be applied to the tolerance values.
 
     Returns:
         tuple: A tuple containing three DataFrames:
             - df_tol (pandas.DataFrame): The tolerance DataFrame with values
                                          scaled by the provided factor.
-            - df_ref (pandas.DataFrame): The reference DataFrame parsed from the
-                                         reference input file.
-            - df_cur (pandas.DataFrame): The current DataFrame parsed from the
-                                         current input file.
+            - df_ref (pandas.DataFrame | dict): Reference data (DataFrame for stats
+                                                files, dict of DataFrames for
+                                                fof files).
+            - df_cur (pandas.DataFrame | dict): Current data (DataFrame for stats files,
+                                                dict of DataFrames for fof files).
     """
-    df_tol = parse_probtest_csv(tolerance_file_name, index_col=[0, 1])
+    if input_file_ref.file_type == FileType.FOF:
+        df_tol = pd.read_csv(tolerance_file_name, index_col=0)
+        df_ref_rep, df_ref_obs = parse_probtest_fof(input_file_ref.path)
+        df_cur_rep, df_cur_obs = parse_probtest_fof(input_file_cur.path)
 
-    logger.info("applying a factor of %s to the spread", factor)
+        df_ref = {"reports": df_ref_rep, "observation": df_ref_obs}
+        df_cur = {"reports": df_cur_rep, "observation": df_cur_obs}
+    else:
+        df_tol = parse_probtest_stats(tolerance_file_name, index_col=[0, 1])
+        df_ref = parse_probtest_stats(input_file_ref.path, index_col=[0, 1, 2])
+        df_cur = parse_probtest_stats(input_file_cur.path, index_col=[0, 1, 2])
+
     df_tol *= factor
-
-    df_ref = parse_probtest_csv(input_file_ref, index_col=[0, 1, 2])
-    df_cur = parse_probtest_csv(input_file_cur, index_col=[0, 1, 2])
-
-    logger.info(
-        "checking %s against %s using tolerances from %s",
-        input_file_cur,
-        input_file_ref,
-        tolerance_file_name,
-    )
 
     return df_tol, df_ref, df_cur
 
 
-def check_stats_file_with_tolerances(
-    tolerance_file_name, input_file_ref, input_file_cur, factor
+def check_file_with_tolerances(
+    tolerance_file_name,
+    input_file_ref,
+    input_file_cur,
+    factor,
+    rules: Optional[dict[str, list[int]]] = None,
 ):
+    """
+    This function calculates the relative difference between the current file and
+    the reference file, ensuring that the results fall within the limits specified
+    in the tolerance file.
+    For FOF-type files, it also performs an additional check on variables with multiple
+    possible values to ensure that any variations remain within the allowed range.
+    """
+    if rules is None:
+        rules = {}
+
+    if input_file_ref.file_type != input_file_cur.file_type:
+        logger.critical(
+            "The current and the reference files are not of the same type; "
+            "it is impossible to compare them. Abort."
+        )
+        sys.exit(1)
 
     df_tol, df_ref, df_cur = parse_check(
         tolerance_file_name, input_file_ref, input_file_cur, factor
     )
 
-    # check if variables are available in reference file
-    skip_test, df_ref, df_cur = check_intersection(df_ref, df_cur)
-    if skip_test:  # No intersection
-        logger.error("RESULT: check FAILED")
-        sys.exit(1)
+    if input_file_ref.file_type == FileType.FOF:
+        log_file_name = get_log_file_name(input_file_ref.path)
+        errors = check_multiple_solutions_from_dict(
+            df_ref, df_cur, rules, log_file_name
+        )
+
+        if errors:
+            logger.error("RESULT: check FAILED")
+            err = pd.DataFrame()
+            tol = pd.DataFrame()
+            return False, err, tol
+    else:
+        # check if variables are available in reference file
+        skip_test, df_ref, df_cur = check_intersection(df_ref, df_cur)
+
+        if skip_test:  # No intersection or mismatched variable sets
+            logger.error("RESULT: check FAILED")
+            sys.exit(1)
+
+    logger.info("applying a factor of %s to the spread", factor)
+    logger.info(
+        "checking %s against %s using tolerances from %s",
+        input_file_cur.path,
+        input_file_ref.path,
+        tolerance_file_name,
+    )
+
+    if input_file_ref.file_type == FileType.FOF:
+        df_ref = df_ref["observation"]["veri_data"]
+        df_cur = df_cur["observation"]["veri_data"]
+        df_tol.columns = ["veri_data"]
+        # a missing tolerance row would leave its veri_data row unchecked
+        if len(df_tol) != len(df_ref):
+            raise ValueError(
+                f"tolerance has {len(df_tol)} rows but veri_data has {len(df_ref)} "
+                f"rows in {input_file_ref.path}"
+            )
 
     # compute relative difference
     diff_df = compute_rel_diff_dataframe(df_ref, df_cur)
-    # take maximum over height
-    diff_df = diff_df.groupby(["file_ID", "variable"]).max()
+
+    # A value present (non-NaN) in one file but missing (NaN) in the other is a real
+    # difference -- a field or observation appeared or disappeared. The relative diff
+    # is NaN there and check_variable would treat NaN as within tolerance, silently
+    # passing it; force those cells to fail. Both-NaN stays NaN (and passes), since
+    # both being missing means they are equal. This runs before the STATS reduction
+    # below so the mask aligns with df_ref/df_cur, and because inf survives max().
+    only_one_nan = df_ref.isna() ^ df_cur.isna()
+    diff_df = diff_df.mask(only_one_nan, np.inf)
+
+    # if stats, take maximum over height
+    if input_file_ref.file_type == FileType.STATS:
+        diff_df = diff_df.groupby(["file_ID", "variable"]).max()
+
+    # FOF veri_data is a Series; check_variable expects a DataFrame
+    if input_file_ref.file_type == FileType.FOF:
+        diff_df = diff_df.to_frame()
 
     out, err, tol = check_variable(diff_df, df_tol)
 
     return out, err, tol
+
+
+def has_enough_data(dfs):
+    ndata = len(dfs)
+    if ndata < 1:
+        logger.critical(
+            "not enough data to compute tolerance, got %s dataset. Abort.", ndata
+        )
+        sys.exit(1)
+
+
+file_name_parser = {
+    FileType.FOF: lambda path: parse_probtest_fof(path)[1],
+    FileType.STATS: parse_probtest_stats,
+}
+
+
+def compare_cells_rules(
+    ref_df, cur_df, cols, rules: dict[str, list[int]], detailed_logger
+):
+    """
+    This function compares two DataFrames cell by cell for a selected set of columns.
+    For each row and column, it ignores values that are equal or whose differences
+    are allowed by predefined rules.
+    All other differences not admitted are stored in a log file.
+    """
+    errors = False
+    for row_idx, (row1, row2) in enumerate(
+        zip(ref_df.itertuples(), cur_df.itertuples())
+    ):
+        for col in cols:
+            val1 = getattr(row1, col)
+            val2 = getattr(row2, col)
+
+            if val1 == val2:
+                continue
+
+            allowed = rules.get(col, [])
+            if val1 in allowed and val2 in allowed:
+                continue
+
+            detailed_logger.info(
+                "Values different and not admitted | "
+                "row=%s, column=%s, file1=%s, file2=%s",
+                row_idx,
+                col,
+                val1,
+                val2,
+            )
+            errors = True
+    return errors
+
+
+def check_multiple_solutions_from_dict(
+    dict_ref, dict_cur, rules: dict[str, list[int]], log_file_name
+):
+    """
+    This function compares two Python dictionaries, each containing DataFrames under
+    the keys "reports" and "observation", row by row and column by column, according
+    to rules defined in a separate dictionary. If the variable does not need to follow
+    specific rules, the values must be identical.
+    It records the row, column and invalid values in a log file.
+    """
+
+    errors = False
+    detailed_logger = initialize_detailed_logger(
+        "DETAILS", log_level="DEBUG", log_file=log_file_name
+    )
+
+    for key, ref_df in dict_ref.items():
+        cur_df = dict_cur[key]
+        common_cols = [col for col in ref_df.columns if col in cur_df.columns]
+
+        cols_with_rules = [col for col in common_cols if col in rules]
+        cols_without_rules = [col for col in common_cols if col not in rules]
+
+        if cols_without_rules:
+            t, e = compare_var_and_attr_ds(
+                ref_df[list(cols_without_rules)].to_xarray(),
+                cur_df[list(cols_without_rules)].to_xarray(),
+                detailed_logger,
+            )
+            if t != e:
+                return True
+
+        if cols_with_rules:
+            errors = compare_cells_rules(
+                ref_df, cur_df, cols_with_rules, rules, detailed_logger
+            )
+    clean_logger_file_if_only_details(log_file_name)
+    return errors

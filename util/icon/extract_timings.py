@@ -4,17 +4,18 @@ timing data.
 """
 
 import re
-import sys
-from datetime import datetime
+from typing import Optional
 
 import numpy as np
+from dateutil.parser import ParserError
+from dateutil.parser import parse as parse_date
 
 from util.constants import DATETIME_FORMAT
 from util.log_handler import logger
 
-TIMING_START_REGEX = r"(?: +L? ?[a-zA-Z_.]+)"
+TIMING_START_REGEX = r"\s+L?\s*[a-zA-Z_.]+"
 TIMING_ELEMENT_REGEX = r"(?:\[?\d+[.msh]?\d*s?\]? +)"
-TIMING_REGEX = TIMING_START_REGEX + " +" + TIMING_ELEMENT_REGEX + "{6,20} *(?!.)"
+TIMING_REGEX = TIMING_START_REGEX + r"\s+(?:" + TIMING_ELEMENT_REGEX + r"){6,20} *(?!.)"
 HEADER_REGEX = r"name +.*calls.*"
 INDENT_REGEX = r"^ *L? "
 HOUR_REGEX = r"(\d+)h(\d+)m(\d+)s"
@@ -22,36 +23,33 @@ MINUTE_REGEX = r"(\d+[.]?\d*)m(\d+[.]?\d*)s"
 SEC_REGEX = r"(\d+[.]?\d*)s"
 NUMBER_REGEX = r"(\d+[.]?\d*)"
 
-dateline_regexs = (
-    r"(?:[A-Z][a-z]{2} +){2}\d{1,2} \d{2}:\d{2}:\d{2} [A-Z]{3,4} 20\d{2}",
-    (
-        r"(?:[A-Z][a-z]{2} +)\d{1,2} (?:[A-Z][a-z]{2} +)20\d{2} \d{2}:\d{2}:\d{2} "
-        "[A-Z]{2} [A-Z]{3,4}"
-    ),
-)
-icon_date_formats = ("%a %b %d %H:%M:%S %Z %Y", "%a %d %b %Y %H:%M:%S %p %Z")
-
 DICT_REGEX = r"^\s*{} *: *(.*)"
 
 
-def _convert_dateline_to_start_end_datetime(dateline, icon_date_format):
-    # LOG.check files have more dates than we need
-    # The dates we are interested in are always at the same position relative to the
-    #  other dates
-    if len(dateline) > 2:
-        dateline = [dateline[1], dateline[2]]
-    start_time, finish_time = dateline
+def _find_target_table(
+    elements: list[str],
+    current_table: Optional[int],
+    header_elements_list: list[list[str]],
+) -> Optional[int]:
+    """
+    Return the index of the table whose header column count matches
+    `elements`: prefer `current_table`, falling back to any earlier header
+    with a matching column count (needed when two tables' rows interleave).
+    Returns None if no header matches.
+    """
+    if current_table is not None and len(elements) == len(
+        header_elements_list[current_table]
+    ):
+        return current_table
 
-    finish_datetime = datetime.strptime(finish_time, icon_date_format)
-    finish_datetime_converted = finish_datetime.strftime(DATETIME_FORMAT)
+    for k in range(len(header_elements_list) - 1, -1, -1):
+        if k != current_table and len(elements) == len(header_elements_list[k]):
+            return k
 
-    start_datetime = datetime.strptime(start_time, icon_date_format)
-    start_datetime_converted = start_datetime.strftime(DATETIME_FORMAT)
-
-    return (start_datetime_converted, finish_datetime_converted)
+    return None
 
 
-def read_logfile(filename):
+def read_logfile(filename: str) -> tuple[list[dict[str, list]], dict[str, object]]:
     with open(filename, "r", encoding="latin-1") as f:
         # read file into list of lines, remove empty lines
         full_file = f.read()
@@ -64,79 +62,94 @@ def read_logfile(filename):
 
         # store line numbers of timing table headers
         header_lines = [i for i, e in enumerate(data) if re.search(HEADER_REGEX, e)]
+        header_positions: set[int] = set(header_lines)
 
-        # initialize storage for all tables
-        timing_data = []
-
-        # construct timing tables
-        for k, i_header in enumerate(header_lines):
-            # make sure stay within header_line bounds
-            i_end = header_lines[k + 1] if k + 1 < len(header_lines) else -1
-
-            # get data from this table (starting one line after header)
-            table = data[i_header + 1 : i_end]
-
-            # parse table header
-            header_elements = [
+        # parse each table's header up front, so rows can be routed to the
+        # right table even if two tables' rows end up interleaved in the log
+        # (this can happen with certain MPI rank output orderings)
+        header_elements_list: list[list[str]] = [
+            [
                 e.lstrip().rstrip()
                 for e in data[i_header].split("  ")
                 if e not in ["", " "]
             ]
-            timing_data_k = {e: [] for e in header_elements}
+            for i_header in header_lines
+        ]
+        timing_data: list[dict[str, list]] = [
+            {**{e: [] for e in header_elements}, "indent": [], "name": []}
+            for header_elements in header_elements_list
+        ]
 
-            # parse table elements
-            timing_data_k["indent"] = []
-            timing_data_k["name"] = []
+        # walk the file once, routing each row to the table whose header
+        # column count it matches: prefer the most recently seen header, but
+        # fall back to any earlier header with a matching column count so
+        # interleaved rows still land in their real table
+        current_table: Optional[int] = None
+        for i, line in enumerate(data):
+            if i in header_positions:
+                current_table = header_lines.index(i)
+                continue
 
-            for table_line in table:
-                elements = [
-                    e.replace("[", "").replace("]", "")
-                    for e in table_line.split(" ")
-                    if e not in ["", "L"]
-                ]
-                if len(elements) != len(header_elements):
-                    logger.critical(
-                        (
-                            "Number of header elements (%s) "
-                            + "does not match number of table elements (%s)"
-                        ),
-                        len(header_elements),
-                        len(elements),
-                    )
-                    logger.critical("header: %s", " -- ".join(header_elements))
-                    logger.critical("table : %s", " -- ".join(elements))
-                    sys.exit(1)
-                # find indentation level for each table line
-                first = re.search(INDENT_REGEX, table_line).group(0)
-                # assume 1 indent is 3 white spaces
-                timing_data_k["indent"].append(len(first) // 3)
+            elements: list[str] = [
+                e.replace("[", "").replace("]", "")
+                for e in line.split(" ")
+                if e not in ["", "L"]
+            ]
 
-                timing_data_k["name"].append(elements[0])
-                for i in np.arange(1, len(elements)):
-                    timing_data_k[header_elements[i]].append(parse_time(elements[i]))
-            # We are not interested in the small wrt_output table
-            if len(timing_data_k["indent"]) > 5:
-                timing_data.append(timing_data_k)
+            target: Optional[int] = _find_target_table(
+                elements, current_table, header_elements_list
+            )
+
+            if target is None:
+                logger.warning(
+                    "Skipping table row that matches no known header: %s", line
+                )
+                continue
+
+            header_elements: list[str] = header_elements_list[target]
+            timing_data_k: dict[str, list] = timing_data[target]
+
+            # find indentation level for each table line
+            indent_match = re.search(INDENT_REGEX, line)
+            assert indent_match is not None
+            first = indent_match.group(0)
+            # assume 1 indent is 3 white spaces
+            timing_data_k["indent"].append(len(first) // 3)
+
+            timing_data_k["name"].append(elements[0])
+            for i_element in np.arange(1, len(elements)):
+                timing_data_k[header_elements[i_element]].append(
+                    parse_time(elements[i_element])
+                )
+
+        # skip the small wrt_output table (by name) and any table left empty
+        timing_data = [
+            t for t in timing_data if t["name"] and t["name"][0] != "wrt_output"
+        ]
         # start parsing meta data from log
-        meta_data = {}
+        meta_data: dict[str, object] = {}
 
         # get start and finish time from job
-        found_dateline_yes = False
-        start_datetime_converted = ""
-        finish_datetime_converted = ""
-        for dateline_regex, icon_date_format in zip(dateline_regexs, icon_date_formats):
-            dateline = re.findall(dateline_regex, full_file)
+        # --- robust start/finish datetime extraction ---
 
-            if dateline:
-                (
-                    start_datetime_converted,
-                    finish_datetime_converted,
-                ) = _convert_dateline_to_start_end_datetime(dateline, icon_date_format)
-                found_dateline_yes = True
-        if not found_dateline_yes:
-            raise Exception("Could not match any regex for start and end time.")
-        meta_data["start_time"] = start_datetime_converted
-        meta_data["finish_time"] = finish_datetime_converted
+        datelines = []
+
+        for line in full_file.splitlines():
+            if line.count(":") >= 2:
+                try:
+                    dt = parse_date(line, fuzzy=False)
+                    datelines.append(dt)
+                except (ParserError, ValueError):
+                    continue
+
+        if len(datelines) < 2:
+            raise Exception("Could not robustly determine start and finish time.")
+
+        start_dt = datelines[0]
+        finish_dt = datelines[-1]
+
+        meta_data["start_time"] = start_dt.strftime(DATETIME_FORMAT)
+        meta_data["finish_time"] = finish_dt.strftime(DATETIME_FORMAT)
 
         # get meta data from ICON log (in the form "Key : Value")
         revision = re.search(

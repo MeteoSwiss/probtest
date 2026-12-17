@@ -90,6 +90,21 @@ def df_ref_tolerance(ref_data) -> pd.DataFrame:
 
 
 @pytest.fixture()
+def df_ref_tolerance_fof():
+    index = [0, 1, 2, 3, 4, 5]
+    values = [0, 1, 1e-3, 3, 0.5, 0]
+    df = pd.DataFrame({"value": values}, index=index)
+    return df
+
+
+@pytest.fixture()
+def df_ref_cdo_table(ref_data) -> pd.DataFrame:
+    return load_pandas(
+        os.path.join(ref_data, "cdo_table.csv"), index_col=[0, 1], header=[0, 1]
+    )
+
+
+@pytest.fixture()
 def df_ref_ensemble_stats(ref_data) -> dict:
     # dict comprehension for 1-10 members containing ref_data + stats_dp_number.csv
     return {
@@ -110,11 +125,11 @@ def fixture_nc_with_t_u_v(tmp_dir) -> str:
     """
     # Define dimensions
     time = np.arange(0, 5)
-    lat = np.linspace(-90, 90, 10)
-    lon = np.linspace(-180, 180, 10)
+    lat_1d = np.linspace(-90, 90, 10)
+    lon_1d = np.linspace(-180, 180, 10)
 
     # Create a meshgrid for lat and lon
-    lon, lat = np.meshgrid(lon, lat)
+    lon, lat = np.meshgrid(lon_1d, lat_1d)
 
     # Generate non-random data for variables T,V and U
     t = 20 + 5 * np.sin(
@@ -232,3 +247,316 @@ def fixture_setup_csv_files(tmp_path):
         "ref_file": ref_file,
         "cur_file": cur_file,
     }
+
+
+@pytest.fixture(name="sample_dataset_fof")
+def fixture_sample_dataset_fof():
+    n_hdr_size = 5
+    n_body_size = 6
+
+    lat = [1, 3, 2, 4, 5]
+    lon = [5, 9, 7, 8, 3]
+    varno = [3, 3, 4, 4, 4, 4]
+    statid = ["a", "b", "c", "d", "e"]
+    time_nomi = [0, 30, 0, 30, 60]
+    codetype = [5, 5, 5, 5, 5]
+    lbody = np.array([1, 1, 1, 1, 2])
+    ibody = [1, 2, 3, 4, 5]
+    level = [1000, 950, 900, 850, 800, 750]
+    veri_data = [45, 34, 45, 56, 67, 78]
+    obs = np.array([0.374, 0.950, 0.731, 0.598, 0.156, 0.155])
+    bcor = np.array([0.058, 0.866, 0.601, 0.708, 0.020, 0.969])
+    level_typ = np.array([0.832, 0.212, 0.181, 0.183, 0.304, 0.524])
+    level_sig = np.array([0.431, 0.291, 0.611, 0.139, 0.292, 0.366])
+    state = np.array([1, 1, 1, 1, 1, 1])
+    flags = np.array([9, 9, 9, 9, 9, 9])
+    check = np.array([13, 13, 13, 13, 13, 13])
+    e_o = np.array([0.034, 0.909, 0.258, 0.662, 0.311, 0.520])
+    qual = np.array([0.796, 0.509, 0.810, 0.163, 0.425, 0.138])
+    plevel = np.array([0.801, 0.406, 0.077, 0.847, 0.320, 0.755])
+
+    data = xr.Dataset(
+        {
+            "lat": (("d_hdr",), lat),
+            "lon": (("d_hdr",), lon),
+            "varno": (("d_body",), varno),
+            "statid": (("d_hdr",), statid),
+            "time_nomi": (("d_hdr",), time_nomi),
+            "codetype": (("d_hdr",), codetype),
+            "level": (("d_body",), level),
+            "l_body": (("d_hdr",), lbody),
+            "i_body": (("d_hdr",), ibody),
+            "veri_data": (("d_body",), veri_data),
+            "obs": (("d_body",), obs),
+            "bcor": (("d_body",), bcor),
+            "level_typ": (("d_body",), level_typ),
+            "level_sig": (("d_body",), level_sig),
+            "state": (("d_body",), state),
+            "flags": (("d_body",), flags),
+            "check": (("d_body",), check),
+            "e_o": (("d_body",), e_o),
+            "qual": (("d_body",), qual),
+            "plevel": (("d_body",), plevel),
+        },
+        coords={"d_hdr": np.arange(n_hdr_size), "d_body": np.arange(n_body_size)},
+        attrs={"n_hdr": n_hdr_size, "n_body": n_body_size, "plevel": 4},
+    )
+
+    return data
+
+
+@pytest.fixture(name="sample_dataset_radar_fof")
+def fixture_sample_dataset_radar_fof():
+    """
+    Radar fof dataset like EMVORADO files: obstype 13, padded with NaN after
+    n_hdr/n_body, dlat/dlon per observation, one missing value in veri_data.
+    """
+    n_hdr_size, d_hdr_size = 3, 5
+    n_body_size, d_body_size = 6, 8
+    d_veri_size = 1
+    nan = np.nan
+
+    # header fields (float; padded tail [n_hdr:d_hdr] = NaN). statid stays string.
+    lat = np.array([10.0, 10.0, 10.0, nan, nan])  # radar-station position
+    lon = np.array([20.0, 20.0, 20.0, nan, nan])
+    statid = ["r1", "r2", "r3", "", ""]
+    time_nomi = np.array([0.0, 0.0, 0.0, nan, nan])
+    codetype = np.array([22.0, 22.0, 22.0, nan, nan])
+    obstype = np.array([13.0, 13.0, 13.0, nan, nan])
+    lbody = np.array([1.0, 2.0, 3.0, nan, nan])  # sum(real) = 6 = n_body
+    ibody = np.array([1.0, 2.0, 4.0, nan, nan])
+
+    # body fields, NaN after n_body
+    dlat = np.array([10.1, 20.1, 20.2, 30.1, 30.2, 30.3, nan, nan])
+    dlon = np.array([100.1, 110.1, 110.2, 120.1, 120.2, 120.3, nan, nan])
+    varno = np.array([192, 192, 192, 192, 192, 192, nan, nan])
+    level = np.array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0, nan, nan])
+    # index 2: missing value inside the real region
+    veri_data = np.array(
+        [[10.0, 20.0, nan, 40.0, 50.0, 60.0, nan, nan]]
+    )  # (d_veri, d_body)
+    obs = np.array([11.0, nan, 29.8, 41.0, 52.0, 59.0, nan, nan])
+    state = np.array([1.0, 7, 1.0, 1.0, 1.0, 1.0, nan, nan])
+    flags = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, nan, nan])
+    check = np.array([32, 1, 32, 32, 32, 32, nan, nan])
+
+    data = xr.Dataset(
+        {
+            "lat": (("d_hdr",), lat),
+            "lon": (("d_hdr",), lon),
+            "statid": (("d_hdr",), statid),
+            "time_nomi": (("d_hdr",), time_nomi),
+            "codetype": (("d_hdr",), codetype),
+            "obstype": (("d_hdr",), obstype),
+            "l_body": (("d_hdr",), lbody),
+            "i_body": (("d_hdr",), ibody),
+            "dlat": (("d_body",), dlat),
+            "dlon": (("d_body",), dlon),
+            "varno": (("d_body",), varno),
+            "level": (("d_body",), level),
+            "veri_data": (("d_veri", "d_body"), veri_data),
+            "obs": (("d_body",), obs),
+            "state": (("d_body",), state),
+            "flags": (("d_body",), flags),
+            "check": (("d_body",), check),
+        },
+        coords={
+            "d_hdr": np.arange(d_hdr_size),
+            "d_body": np.arange(d_body_size),
+            "d_veri": np.arange(d_veri_size),
+        },
+        attrs={"n_hdr": n_hdr_size, "n_body": n_body_size},
+    )
+
+    return data
+
+
+# (obstype, verification runs, all-NaN dlat/dlon, LETKF h_loc/v_loc)
+CONVENTIONAL_FOF_FAMILIES = {
+    "icon_synop": (1.0, 1, False, False),
+    "icon_temp": (5.0, 1, True, False),
+    "letkf_synop": (1.0, 4, False, True),
+    "letkf_temp": (5.0, 4, True, True),
+}
+
+
+@pytest.fixture(
+    name="conventional_fof",
+    params=list(CONVENTIONAL_FOF_FAMILIES.values()),
+    ids=list(CONVENTIONAL_FOF_FAMILIES),
+)
+def fixture_conventional_fof(request):
+    """Non-radar fof dataset like ICON and LETKF files (not padded)."""
+    obstype, n_veri, all_nan_dlat, letkf_vars = request.param
+    n_hdr, n_body = 3, 6
+
+    header = {
+        "lat": [46.5, 47.2, 45.9],
+        "lon": [7.4, 8.5, 9.1],
+        "statid": ["06610", "06670", "06770"],
+        "time_nomi": [0.0, 0.0, 30.0],
+        "codetype": [11.0, 11.0, 11.0],
+        "obstype": [obstype] * n_hdr,
+        "l_body": [1.0, 2.0, 3.0],
+        "i_body": [1.0, 2.0, 4.0],
+    }
+    obs = np.array([281.2, 275.4, 3.1, 262.8, 5.6, 248.9])
+    body = {
+        "varno": [2.0, 2.0, 3.0, 2.0, 3.0, 2.0],
+        "level": [850.0, 850.0, 700.0, 850.0, 700.0, 500.0],
+        "obs": obs,
+        "bcor": np.zeros(n_body),
+        "e_o": np.full(n_body, 1.2),
+        "state": np.ones(n_body),
+        "flags": np.zeros(n_body),
+        "check": np.full(n_body, 32.0),
+    }
+    if all_nan_dlat:
+        body["dlat"] = np.full(n_body, np.nan)
+        body["dlon"] = np.full(n_body, np.nan)
+    if letkf_vars:
+        body["h_loc"] = np.full(n_body, 300.0)
+        body["v_loc"] = np.full(n_body, 0.3)
+    veri_data = np.stack([obs + 0.5 + 0.01 * run for run in range(n_veri)])
+
+    data_vars = {k: (("d_hdr",), v) for k, v in header.items()}
+    data_vars.update({k: (("d_body",), v) for k, v in body.items()})
+    data_vars["veri_data"] = (("d_veri", "d_body"), veri_data)
+    return xr.Dataset(
+        data_vars,
+        coords={
+            "d_hdr": np.arange(n_hdr),
+            "d_body": np.arange(n_body),
+            "d_veri": np.arange(n_veri),
+        },
+        attrs={"n_hdr": n_hdr, "n_body": n_body},
+    )
+
+
+@pytest.fixture(scope="function")
+def fof_file_set(tmp_dir, sample_dataset_fof):
+    """
+    Create a set of FOF files from sample_dataset_fof,
+    modifying only veri_data and returning the actual paths
+    of the files created (ref + members).
+    """
+
+    fof_types = ["AIREP"]
+    files = {"fof": [], "tol": [], "path": []}
+
+    veri_data_sets = [
+        [45, 34, 45 + 1e-3, 56, 67, 78],
+        [45, 34, 45 + 1e-3, 57, 67, 78.5],
+        [45, 34, 45 + 1e-4, 58, 67, 78.4],
+        [45, 35, 45 + 1e-6, 59, 67, 78.1],
+    ]
+
+    for fof_type in fof_types:
+        fof_files_for_type = []
+
+        ref_path = os.path.join(tmp_dir, f"fof{fof_type}_.nc")
+        files["path"] = os.path.join(tmp_dir, f"fof{fof_type}_{{member_id}}.nc")
+        ds_ref = sample_dataset_fof.copy(deep=True)
+        ds_ref.to_netcdf(ref_path)
+        fof_files_for_type.append(ref_path)
+
+        for i, veri_data_values in enumerate(veri_data_sets, start=1):
+            ds_member = sample_dataset_fof.copy(deep=True)
+            ds_member["veri_data"] = (
+                ("d_body",),
+                veri_data_values[: ds_member.sizes["d_body"]],
+            )
+
+            member_path = os.path.join(tmp_dir, f"fof{fof_type}_{i}.nc")
+            ds_member.to_netcdf(member_path)
+            fof_files_for_type.append(member_path)
+
+        files["fof"].extend(fof_files_for_type)
+
+        tol_file = os.path.join(tmp_dir, f"tolerance_{fof_type}.csv")
+        with open(tol_file, "w", encoding="utf-8") as f:
+            f.write("variable,tolerance\nveri_data,0.01\n")
+        files["tol"].append(tol_file)
+
+    members_csv = os.path.join(tmp_dir, "selected_members.csv")
+    with open(members_csv, "w", encoding="utf-8") as f:
+        f.write("member_id\n1\n2\n3\n4\n")
+    files["members"] = members_csv
+
+    yield files
+
+    for path in files["fof"] + files["tol"] + [files["members"]]:
+        if os.path.exists(path):
+            os.remove(path)
+
+
+@pytest.fixture
+def fof_datasets_base(sample_dataset_fof):
+    """
+    Create FoF datasets and reference tolerances (in-memory).
+    This fixture contains ALL shared setup logic.
+    """
+    ds1 = sample_dataset_fof
+    ds2 = ds1.copy(deep=True)
+
+    ds2["veri_data"] = (("d_body",), ds2["veri_data"].values * 1.55)
+
+    n_body_size = ds1.sizes["d_body"]
+
+    tol_large = pd.DataFrame({"veri_data": np.full(n_body_size, 5)})
+    tol_small = pd.DataFrame({"veri_data": np.full(n_body_size, 0.06)})
+
+    return ds1, ds2, tol_large, tol_small
+
+
+@pytest.fixture(name="stats_dataframes", scope="function")
+def fixture_dataframes(tmp_dir):
+    """
+    Create stats dataframes and reference tolerances.
+    """
+
+    file_ids = ["NetCDF:*atm_3d*.nc"]
+    variables = ["var_1", "var_2"]
+    times = range(4)
+    stats = ["max", "mean", "min"]
+
+    index = pd.MultiIndex.from_arrays(
+        [file_ids * 4, ["var_1"] * 3 + ["var_2"], list(range(3)) + [0]],
+        names=["file_ID", "variable", "height"],
+    )
+    columns = pd.MultiIndex.from_product([times, stats], names=["time", "statistic"])
+
+    array1 = np.linspace(0.9, 1.9, 4 * 12).reshape(4, 12)
+    array1[:2] *= -1
+    df1 = pd.DataFrame(array1, index=index, columns=columns)
+
+    array2 = np.linspace(1.1, 2.1, 4 * 12).reshape(4, 12)
+    array2[:2] *= -1
+    df2 = pd.DataFrame(array2, index=index, columns=columns)
+
+    base_index = pd.Index(variables, name="variable")
+    tol_large_base = pd.DataFrame(
+        np.ones((2, 12)) * 0.21, index=base_index, columns=columns
+    )
+    tol_small_base = pd.DataFrame(
+        np.ones((2, 12)) * 0.06, index=base_index, columns=columns
+    )
+
+    tol_large = pd.concat(
+        [tol_large_base] * len(file_ids), keys=file_ids, names=["file_ID", "variable"]
+    )
+    tol_small = pd.concat(
+        [tol_small_base] * len(file_ids), keys=file_ids, names=["file_ID", "variable"]
+    )
+
+    df1_stats = os.path.join(tmp_dir, "stats1.csv")
+    df2_stats = os.path.join(tmp_dir, "stats2.csv")
+    tol_large_stats = os.path.join(tmp_dir, "tol_large.csv")
+    tol_small_stats = os.path.join(tmp_dir, "tol_small.csv")
+
+    df1.to_csv(df1_stats)
+    df2.to_csv(df2_stats)
+    tol_large.to_csv(tol_large_stats)
+    tol_small.to_csv(tol_small_stats)
+
+    yield df1_stats, df2_stats, tol_large_stats, tol_small_stats

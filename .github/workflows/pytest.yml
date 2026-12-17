@@ -1,25 +1,36 @@
 name: Run Pytest in probtest
 
-on: [push]
+on:
+  push:
+    branches:
+    - main
+  pull_request:
+    branches:
+    - main
 
 jobs:
   probtest-pytest:
-    runs-on: ubuntu-latest
+    name: pytest (py${{ matrix.python-version }})
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
     defaults:
       run:
         shell: bash -l {0}
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v4
     - name: Set up Python
-      uses: actions/setup-python@v2
+      uses: actions/setup-python@v5
       with:
-        python-version: 3.10.8
+        python-version: ${{ matrix.python-version }}
     - name: Install Poetry
       run: |
         curl -sSL https://install.python-poetry.org | python3 -
     - name: Configure Poetry to use the right Python version
       run: |
-        poetry env use python3.10
+        poetry env use python${{ matrix.python-version }}
     - name: Install dependencies with Poetry
       run: |
         poetry install --without=dev

@@ -6,10 +6,12 @@ This script uses the Click library to define a command-line interface for
 various subcommands related to probabilistic testing, performance analysis, and
 visualization.
 """
+
 import click
 import matplotlib
 
 from engine.check import check
+from engine.fof_compare import fof_compare
 from engine.init import init
 from engine.performance import performance
 from engine.performance_check import performance_check
@@ -30,10 +32,17 @@ matplotlib.use("Agg")
 
 
 @click.group()
-@click.option("--log-level", type=str, default="INFO")
+@click.option(
+    "--log-level",
+    type=str,
+    default="INFO",
+    help="Set the logging verbosity. "
+    "Available levels: DEBUG, INFO, WARNING, ERROR, CRITICAL",
+)
 @click.option("--log-file", type=str, default="probtest.log")
 @click.pass_context
-def cli(ctx, log_level, log_file):
+def cli(ctx: click.Context, log_level: str, log_file: str) -> None:
+    """Probtest: Python suite for testing weather and climate models."""
     initialize_logger(log_level=log_level.upper(), log_file=log_file)
     subcommand = ctx.invoked_subcommand
     # the section is the first part of the subcommand (e.g. cdo-table -> cdo)
@@ -55,6 +64,7 @@ cli.add_command(check_plot)
 cli.add_command(performance_plot)
 cli.add_command(performance_meta_data)
 cli.add_command(performance_check)
+cli.add_command(fof_compare)
 
 
 if __name__ == "__main__":

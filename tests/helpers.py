@@ -80,10 +80,10 @@ def assert_empty_df(df, msg):
     assert len(df.values) == 0, f"{msg}:\n{df}"
 
 
-def run_performance_cli(timing_regex, timing_database):
+def run_performance_cli(log_file, timing_database):
     args = [
-        "--timing-regex",
-        timing_regex,
+        "--log_file",
+        log_file,
         "--timing-database",
         timing_database,
     ]
@@ -91,19 +91,23 @@ def run_performance_cli(timing_regex, timing_database):
 
 
 def run_tolerance_cli(
-    stats_file_name,
-    tolerance_file_name,
+    ensemble_files,
+    tolerance_files,
     member_type=None,
     member_ids="1,2,3,4,5,6,7,8,9,10",
+    fof_type="AIREP",
     minimum_tolerance=0.0,
-):
+):  # pylint: disable=too-many-positional-arguments
+
     args = [
-        "--stats-file-name",
-        stats_file_name,
-        "--tolerance-file-name",
-        tolerance_file_name,
+        "--ensemble-files",
+        ensemble_files,
+        "--tolerance-files",
+        tolerance_files,
         "--member-ids",
         member_ids,
+        "--fof-types",
+        fof_type,
         "--minimum-tolerance",
         minimum_tolerance,
     ]
@@ -176,9 +180,9 @@ def run_stats_cli(
 
 
 def run_select_members_cli(
-    stats_file_name,
+    ensemble_files,
     selected_members_file_name,
-    tolerance_file_name,
+    tolerance_files,
     enable_check_only=False,
     max_member_count=15,
     min_factor=5.0,
@@ -187,12 +191,12 @@ def run_select_members_cli(
     log=None,
 ):  # pylint: disable=too-many-positional-arguments
     args = [
-        "--stats-file-name",
-        stats_file_name,
+        "--ensemble-files",
+        str(ensemble_files),
         "--selected-members-file-name",
         selected_members_file_name,
-        "--tolerance-file-name",
-        tolerance_file_name,
+        "--tolerance-files",
+        str(tolerance_files),
         "--max-member-count",
         str(max_member_count),
         "--min-factor",
