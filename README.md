@@ -48,14 +48,6 @@ Uses all given stats files generated for a model ensemble with `stats`. From tho
 
 Creates a plot visualizing the results of the comparison conducted with `check`.
 
-### cdo-table
-
-Often people like to compare model output using `cdo diff`. This tool compares each point of each variable and time step and reports the largest relative error for each. This is different from `stats` which computes differences on statistics (min, max, mean) of each model level and time step. However, the perturbed ensemble can be used to estimate expected errors with `cdo diff` by applying the same algorithm and storing the output in a database.
-
-### cdo-table-reader
-
-The output of `cdo-table` is written in a [Pandas](https://pandas.pydata.org/) dataframe. To ease reading, cdo-table-reader allows to filter the database by variable name, output file and time step.
-
 ### performance
 
 _Note: This script is ICON-specific because it parses the ICON logfile with hard-coded regex._

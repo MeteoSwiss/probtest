@@ -13,7 +13,6 @@ MODE_TOLERANCE = "tolerance"
 MODE_RUN_ENSEMBLE = "run"
 MODE_VISUALIZE = "visualize"
 MODE_PERFORMANCE = "performance"
-MODE_CDO = "cdo"
 CHECK_THRESHOLD = 1e-15
 
 dataframe_type_dict = {
@@ -29,5 +28,3 @@ dataframe_type_dict = {
 DATETIME_FORMAT = "%Y-%m-%dT%H:%M:%S"
 
 compute_statistics = ["mean", "max", "min"]  # correspond to xarray.DataSet methods
-
-cdo_bins = [1e-14, 1e-12, 1e-10, 1e-8, 1e-6, 1e-4, 1e-2, 1]

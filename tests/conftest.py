@@ -98,13 +98,6 @@ def df_ref_tolerance_fof():
 
 
 @pytest.fixture()
-def df_ref_cdo_table(ref_data) -> pd.DataFrame:
-    return load_pandas(
-        os.path.join(ref_data, "cdo_table.csv"), index_col=[0, 1], header=[0, 1]
-    )
-
-
-@pytest.fixture()
 def df_ref_ensemble_stats(ref_data) -> dict:
     # dict comprehension for 1-10 members containing ref_data + stats_dp_number.csv
     return {

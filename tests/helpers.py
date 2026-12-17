@@ -20,7 +20,6 @@ import pandas as pd
 import xarray as xr
 from click.testing import CliRunner
 
-from engine.cdo_table import cdo_table
 from engine.performance import performance
 from engine.perturb import perturb
 from engine.select_members import select_members
@@ -178,33 +177,6 @@ def run_stats_cli(
     args.append("--ensemble" if ensemble else "--no-ensemble")
 
     run_cli(stats, args)
-
-
-def run_cdo_table_cli(model_output_dir, cdo_table_file, perturbed_model_output_dir):
-    args = [
-        "--model-output-dir",
-        model_output_dir,
-        "--cdo-table-file",
-        cdo_table_file,
-        "--member-type",
-        "dp",
-        "--file-id",
-        "NetCDF",
-        "*.nc",
-        "--perturbed-model-output-dir",
-        perturbed_model_output_dir,
-        "--file-specification",
-        [
-            {
-                "NetCDF": {
-                    "format": "netcdf",
-                    "time_dim": "time",
-                    "horizontal_dims": ["lat", "lon"],
-                }
-            }
-        ],
-    ]
-    run_cli(cdo_table, args)
 
 
 def run_select_members_cli(
