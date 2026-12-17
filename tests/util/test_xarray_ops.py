@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 import xarray as xr
 
-from util.xarray_ops import statistics_over_horizontal_dim
+from probtest.util.xarray_ops import statistics_over_horizontal_dim
 
 
 @pytest.fixture(name="sample_data", scope="module")

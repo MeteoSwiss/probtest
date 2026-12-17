@@ -7,7 +7,7 @@ import logging
 
 import pytest
 
-from util.icon.extract_timings import read_logfile
+from probtest.util.icon.extract_timings import read_logfile
 
 TIMING_FILE_INTERLEAVED: str = "tests/data/timing_example_interleaved.txt"
 

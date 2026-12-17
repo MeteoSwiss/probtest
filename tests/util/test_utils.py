@@ -5,7 +5,7 @@ This module contains unit tests for the `utils.py` module.
 import numpy as np
 import pytest
 
-from util.utils import (
+from probtest.util.utils import (
     expand_fof,
     expand_members,
     get_seed_from_member_id,

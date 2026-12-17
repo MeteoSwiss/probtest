@@ -28,9 +28,10 @@ WORKDIR /probtest
 RUN pip install --upgrade pip
 RUN pip install -r requirements.txt
 RUN pip install -r requirements_test.txt
+RUN pip install --no-deps .
 
 # Test probtest
 RUN pytest -v -s --cov --cov-report=term tests/
 
 SHELL ["/bin/bash", "-c"]
-ENTRYPOINT ["python3", "probtest.py"]
+ENTRYPOINT ["probtest"]

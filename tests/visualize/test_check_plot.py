@@ -5,7 +5,7 @@ of check-plot CLI commands.
 
 from click.testing import CliRunner
 
-from visualize.check_plot import check_plot
+from probtest.visualize.check_plot import check_plot
 
 
 def test_check_cli_stats(stats_dataframes, tmp_path):

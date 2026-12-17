@@ -12,8 +12,8 @@ import pandas as pd
 import pytest
 import xarray as xr
 
-from util.constants import CHECK_THRESHOLD
-from util.dataframe_ops import (
+from probtest.util.constants import CHECK_THRESHOLD
+from probtest.util.dataframe_ops import (
     check_file_with_tolerances,
     check_intersection,
     check_multiple_solutions_from_dict,
@@ -30,7 +30,7 @@ from util.dataframe_ops import (
     split_feedback_dataset,
     unify_time_index,
 )
-from util.utils import FileType
+from probtest.util.utils import FileType
 
 
 @pytest.fixture(name="_tmp_netcdf_files", scope="function")
@@ -169,7 +169,7 @@ class WithPath:
         return f"WithPath(path={self.path}, " f"file_type={self.file_type})"
 
 
-@patch("util.dataframe_ops.parse_probtest_stats")
+@patch("probtest.util.dataframe_ops.parse_probtest_stats")
 def test_parse_check(mock_parse_probtest_stats, setup_csv_files):
     # Mock the return value of parse_probtest_stats
     mock_parse_probtest_stats.side_effect = lambda file, index_col: pd.read_csv(
@@ -585,7 +585,7 @@ def test_check_intersection_variable_mismatch(ds_variable_mismatch, missing_side
         (1.0, 1.0, True),
     ],
 )
-@patch("util.dataframe_ops.parse_check")
+@patch("probtest.util.dataframe_ops.parse_check")
 def test_check_file_nan_vs_non_nan(mock_parse_check, ref_val, cur_val, expected_pass):
     """
     The nan-vs-non-nan guard: a cell present in one file but missing in the other is
