@@ -10,7 +10,11 @@ from pathlib import Path
 
 import pytest
 
-from engine.run_ensemble import append_job, finalize_jobs, prepare_perturbed_run_script
+from probtest.engine.run_ensemble import (
+    append_job,
+    finalize_jobs,
+    prepare_perturbed_run_script,
+)
 
 
 def test_job_successful_serial():

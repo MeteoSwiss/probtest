@@ -17,8 +17,8 @@ import pandas as pd
 import pytest
 import xarray as xr
 
+from probtest.util.tree import TimingTree
 from tests.helpers import create_random_stats_file, generate_ensemble, load_pandas
-from util.tree import TimingTree
 
 
 @pytest.fixture(autouse=True, scope="session")

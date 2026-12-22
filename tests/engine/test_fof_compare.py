@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 from click.testing import CliRunner
 
-from engine.fof_compare import fof_compare
+from probtest.engine.fof_compare import fof_compare
 
 
 @pytest.fixture(name="fof_datasets", scope="function")

@@ -8,19 +8,14 @@ echo "Locking Poetry dependencies..."
 poetry lock
 echo "Dependencies locked successfully."
 
-# Step 2: Export production requirements
-echo "Exporting production requirements (requirements.txt)..."
-poetry export -f requirements.txt --without dev,test -o requirements.txt
-echo "requirements.txt exported successfully."
-
-# Step 3: Export dev requirements
-echo "Exporting dev requirements (requirements_dev.txt)..."
-poetry export -f requirements.txt --only dev -o requirements_dev.txt
-echo "requirements_dev.txt exported successfully."
-
-# Step 4: Export test requirements
-echo "Exporting test requirements (requirements_test.txt)..."
-poetry export -f requirements.txt --only test -o requirements_test.txt
-echo "requirements_test.txt exported successfully."
+# Step 2: Export the locked runtime and test dependencies. Without hashes, so
+# the files can be used as pip constraints files:
+#   pip install -c requirements/base.txt .
+mkdir -p requirements
+echo "Exporting runtime requirements (requirements/base.txt)..."
+poetry export -f requirements.txt --without dev,test --without-hashes -o requirements/base.txt
+echo "Exporting test requirements (requirements/test.txt)..."
+poetry export -f requirements.txt --only test --without-hashes -o requirements/test.txt
+echo "Requirements exported successfully."
 
 echo "=== All done! ==="

@@ -10,7 +10,7 @@ import pandas as pd
 import pytest
 from click.testing import CliRunner
 
-from engine.check import check
+from probtest.engine.check import check
 
 
 @pytest.fixture(name="fof_datasets", scope="function")

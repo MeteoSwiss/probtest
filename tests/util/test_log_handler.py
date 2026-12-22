@@ -1,10 +1,10 @@
 """
-This module contains unit tests for the `util/log_handler.py` module.
+This module contains unit tests for the `probtest.util.log_handler` module.
 """
 
 import pandas as pd
 
-from util.log_handler import log_dataframe
+from probtest.util.log_handler import log_dataframe
 
 
 class DummyLogger:  # pylint: disable=too-few-public-methods
