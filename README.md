@@ -83,7 +83,21 @@ Compares two fof files variable by variable and line by line and indicates wheth
 
 ## Quick start guide
 
-Even though probtest is used exclusively with ICON at the moment, it does not contain any information about the model or its directory structure. This makes it very flexible and applicable to any circumstance (e.g. usable by Buildbot, Jenkins and human users alike). However, it also requires a lot of information about the model and the data to be processed upon invocation. Since a typical probtest usage involves multiple commands (e.g. run-ensemble -> stats -> tolerance -> check) this leads to a lot of redundancy in the invocation. Therefore, probtest can read commonly used input variables (e.g. the model output directory, the experiment name, the name of the submit script, ...) from a configuration file in json format. To further ease the process, these configuration files can be created from templates using the `init` command. A template for ICON is shipped in the package's `templates` directory.
+Probtest is model-agnostic: it contains no information about any particular
+model, tool or directory structure.
+This makes it flexible and usable in many settings (e.g. by CI systems and human
+users alike).
+However, it also requires a lot of information about the model and the data to
+be processed upon invocation.
+Since a typical probtest usage involves multiple commands (e.g. run-ensemble ->
+stats -> tolerance -> check) this leads to a lot of redundancy in the
+invocation.
+Therefore, probtest can read commonly used input variables (e.g. the model
+output directory, the experiment name, the name of the submit script, ...) from
+a configuration file in json format.
+To further ease the process, these configuration files can be created from
+templates using the `init` command.
+A template for ICON is shipped in the package's `templates` directory.
 
 ### Setup probtest
 
@@ -100,8 +114,7 @@ python3 -m venv venv
 source venv/bin/activate
 pip install --upgrade pip
 
-# Install a released version (v4.0 or later; 3.x or older tags are not pip
-# installable)
+# Install a released version (v4.0 or later; older tags are not pip installable)
 pip install "git+https://github.com/MeteoSwiss/probtest.git@<tag>"
 probtest --help  # or: python -m probtest --help
 ```
