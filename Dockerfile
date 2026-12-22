@@ -12,7 +12,8 @@ RUN apt-get update && apt-get install -y \
     ca-certificates \
     curl \
     git \
-    # Install tzdata to set the timezone, otherwise timing tests of probtest will fail with
+    # Install tzdata to set the timezone, otherwise parsing timing logs (and the
+    # timing tests) will fail with
     # ValueError: time data 'Sun Jun 26 20:11:23 CEST 2022' does not match format '%a %b %d %H:%M:%S %Z %Y'
     tzdata \
     && apt-get clean
@@ -24,13 +25,11 @@ COPY . /probtest
 # Set the working directory
 WORKDIR /probtest
 
-# Install Python dependencies from requirements.txt
+# Install probtest and the test tools with the locked dependency versions
 RUN pip install --upgrade pip
-RUN pip install -r requirements.txt
-RUN pip install -r requirements_test.txt
-RUN pip install --no-deps .
+RUN pip install -c requirements/base.txt . -r requirements/test.txt
 
-# Test probtest
+# Test probtest (against the installed package)
 RUN pytest -v -s --cov --cov-report=term tests/
 
 SHELL ["/bin/bash", "-c"]
