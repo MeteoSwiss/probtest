@@ -285,6 +285,9 @@ two files from the ensemble as a sanity check.
 
 ## Developing probtest
 
+See [AGENTS.md](AGENTS.md) for architecture, conventions and known pitfalls, and
+[docs/fof.md](docs/fof.md) for how fof files are compared.
+
 ### Testing with [pytest](https://docs.pytest.org/en/8.2.x/)
 
 Our tests are executed using `pytest`, ensuring a consistent and efficient testing process. Each test dynamically generates its necessary test data, allowing for flexible and isolated testing scenarios.
@@ -310,11 +313,24 @@ Some code changes might require to update the references in `tests/data`.
    ....
    New reference data will be stored in /tmp/tmpg92cbw4z
    ```
-2. Move new references to current reference location:
+2. Copy only the references that should change to `tests/data`. Some have a different
+   name there:
+
+   | New file | Reference in `tests/data` |
+   |---|---|
+   | `cdo_table.csv`, `stats_dp_*.csv` | same name |
+   | `stats_ref.csv` | `stats_ref.csv` and `ref_stats.csv` |
+   | `test_*.json` | `ref_*.json` |
+   | `tolerance.csv` | same name, but see step 3 |
+   | `tolerance_AIREP.csv` | not used |
+
+3. The tolerance reference is computed from the stats references, so update it last. It
+   must come from the test variant with a minimum tolerance:
    ```bash
-   cp -v /tmp/tmpg92cbw4z/* /path/to/repo/tests/data
+   pytest -s tests/engine/test_tolerance_cli_split.py -k "stats and True"
    ```
-3. Commit new references.
+   Copy `tolerance.csv` from the directory printed by this run.
+4. Run the tests again and commit the new references.
 
 ### Formatting probtest source code
 
