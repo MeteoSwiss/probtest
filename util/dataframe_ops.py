@@ -114,7 +114,7 @@ def read_input_file(label, file_name, specification):
     return pd.concat(var_dfs, axis=0)
 
 
-def df_from_file_ids(file_id, input_dir, file_specification):
+def df_from_file_ids(file_id, input_dir, file_specification, *, require_all=False):
     """
     file_id: [[file_type, file_pattern], [file_type, file_pattern], ...]
         List of 2-tuples. The 2-tuple combines two strings. The first sets the
@@ -137,6 +137,8 @@ def df_from_file_ids(file_id, input_dir, file_specification):
                     List possible horizontal dimensions. If multiple horizontal
                     dimensions are used their names must be combined in one string
                     separated by ":".
+    require_all: bool
+        Raise FileNotFoundError instead of skipping unmatched file patterns.
     """
 
     # Collect data frames for each combination of file id (fid) and
@@ -148,6 +150,11 @@ def df_from_file_ids(file_id, input_dir, file_specification):
     for file_type, file_pattern in file_id:
         input_files, err = file_names_from_pattern(input_dir, file_pattern)
         if err > 0:
+            if require_all:
+                raise FileNotFoundError(
+                    f"File ID '{file_type}:{file_pattern}' matched no files "
+                    f"in '{input_dir}'"
+                )
             logger.info(
                 "Can not find any files for file_pattern %s. Continue.", file_pattern
             )

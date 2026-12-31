@@ -19,7 +19,10 @@ from util.utils import prepend_type_to_member_id
 
 
 def create_stats_dataframe(input_dir, file_id, stats_file_name, file_specification):
-    df = df_from_file_ids(file_id, input_dir, file_specification)
+    try:
+        df = df_from_file_ids(file_id, input_dir, file_specification, require_all=True)
+    except FileNotFoundError as exc:
+        raise click.UsageError(str(exc)) from exc
 
     logger.info("writing stats file to %s", stats_file_name)
 
