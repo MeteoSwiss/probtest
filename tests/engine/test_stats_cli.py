@@ -6,7 +6,9 @@ This module contains test cases for verifying the functionality of the
 import os
 
 import pytest
+from click.testing import CliRunner
 
+from engine.stats import stats
 from tests.helpers import (
     assert_empty_df,
     load_pandas,
@@ -14,6 +16,28 @@ from tests.helpers import (
     run_stats_cli,
     store_as_potential_new_ref,
 )
+
+
+@pytest.mark.parametrize("patterns", [["input*.csv", "missing*.csv"], ["missing*.csv"]])
+def test_stats_cli_rejects_unmatched_pattern(tmp_path, patterns):
+    (tmp_path / "input.csv").write_text("time,value\n1,42\n", encoding="utf-8")
+    output = tmp_path / "stats.csv"
+    result = CliRunner().invoke(
+        stats,
+        default_map={
+            "model_output_dir": str(tmp_path),
+            "stats_file_name": str(output),
+            "file_id": [("data", pattern) for pattern in patterns],
+            "file_specification": [
+                {"data": {"format": "csv", "parser_args": {"index_col": 0}}}
+            ],
+        },
+    )
+
+    assert result.exit_code == 2
+    assert "missing*.csv" in result.output
+    assert str(tmp_path) in result.output
+    assert not output.exists()
 
 
 def test_stats_cli_no_ensemble(new_ref, nc_with_t_u_v, df_ref_stats):
